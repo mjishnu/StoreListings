@@ -1,6 +1,5 @@
 using System.Net;
 using System.Net.Http.Headers;
-using System.Runtime.InteropServices;
 using System.Security.Cryptography;
 using System.Text.Json;
 
@@ -125,6 +124,8 @@ internal static class Helpers
     private static readonly HttpClient _storeHttpClient = CreateStoreHttpClient();
     private static readonly HttpClient _fe3HttpClient = CreateFE3HttpClient();
 
+    public static IWebProxy SharedProxy => _dynamicProxy;
+
     public static IWebProxy? Proxy
     {
         get => _dynamicProxy.InnerProxy;
@@ -172,12 +173,6 @@ internal static class Helpers
             UseProxy = true,
             Proxy = _dynamicProxy,
         };
-
-        if (!RuntimeInformation.IsOSPlatform(OSPlatform.Windows))
-        {
-            handler.SslOptions.RemoteCertificateValidationCallback =
-                (sender, certificate, chain, sslPolicyErrors) => true;
-        }
 
         return handler;
     }
