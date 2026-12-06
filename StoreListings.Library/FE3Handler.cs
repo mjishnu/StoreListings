@@ -292,9 +292,13 @@ public static partial class FE3Handler
         }
     }
 
+    /// <summary>
+    /// Syncs several products' categories in one request: the response holds the packages of
+    /// every category, so callers match them back to products by package identity.
+    /// </summary>
     public static async Task<Result<SyncUpdatesResponse>> SyncUpdatesAsync(
         Cookie cookie,
-        string WuCategoryId,
+        IReadOnlyCollection<string> WuCategoryIds,
         Lang lang,
         Market market,
         string currentBranch,
@@ -319,7 +323,7 @@ public static partial class FE3Handler
             {
                 content = GenerateSyncUpdatesPayload(
                     currentCookie,
-                    WuCategoryId,
+                    WuCategoryIds,
                     lang,
                     market,
                     currentBranch,
@@ -570,7 +574,7 @@ public static partial class FE3Handler
 
     private static string GenerateSyncUpdatesPayload(
         Cookie cookie,
-        string WuCategoryId,
+        IEnumerable<string> WuCategoryIds,
         Lang lang,
         Market market,
         string currentBranch,
@@ -601,6 +605,10 @@ public static partial class FE3Handler
         string nonleaf = string.Join(
             Environment.NewLine,
             additionalInstalledNonLeafUpdateIDs.Select(x => $"<int>{x}</int>")
+        );
+        string categories = string.Join(
+            Environment.NewLine,
+            WuCategoryIds.Select(x => $"<CategoryIdentifier><Id>{x}</Id></CategoryIdentifier>")
         );
 
         return $"""
@@ -712,9 +720,7 @@ public static partial class FE3Handler
                     <SkipSoftwareSync>false</SkipSoftwareSync>
                     <NeedTwoGroupOutOfScopeUpdates>true</NeedTwoGroupOutOfScopeUpdates>
                     <FilterAppCategoryIds>
-                      <CategoryIdentifier>
-                        <Id>{WuCategoryId}</Id>
-                      </CategoryIdentifier>
+                      {categories}
                     </FilterAppCategoryIds>
                     <TreatAppCategoryIdsAsInstalled>true</TreatAppCategoryIdsAsInstalled>
                     <AlsoPerformRegularSync>false</AlsoPerformRegularSync>
@@ -747,7 +753,6 @@ public static partial class FE3Handler
     }
 
     public static async Task<Result<PackageDownloadInfo>> GetPackageDownloadInfo(
-        Cookie cookie,
         string updateID,
         string revisionNumber,
         string packageDigest,
@@ -834,7 +839,10 @@ public static partial class FE3Handler
             XElement getExtendedUpdateInfo2Result = getExtendedUpdateInfo2Response.Element(
                 Wu("GetExtendedUpdateInfo2Result")
             )!;
-            XElement fileLocations = getExtendedUpdateInfo2Result.Element(Wu("FileLocations"))!;
+            if (getExtendedUpdateInfo2Result.Element(Wu("FileLocations")) is not { } fileLocations)
+                return Result<PackageDownloadInfo>.Failure(
+                    new InvalidOperationException("FE3 returned no download location for this update.")
+                );
             IEnumerable<XElement> listOfLocations = fileLocations.Elements(Wu("FileLocation"));
 
             string? packageUrl = null;

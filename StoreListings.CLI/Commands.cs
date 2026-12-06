@@ -330,7 +330,7 @@ public class Commands
 
                 Result<FE3Handler.SyncUpdatesResponse> fe3sync = await FE3Handler.SyncUpdatesAsync(
                     cookieResult.Value,
-                    wuCategoryId,
+                    [wuCategoryId],
                     language,
                     market,
                     currentBranch,
@@ -352,7 +352,6 @@ public class Commands
                 foreach (FE3Handler.SyncUpdatesResponse.Update update in fe3sync.Value.Updates)
                 {
                     var fileUrlResult = await FE3Handler.GetPackageDownloadInfo(
-                        fe3sync.Value.NewCookie,
                         update.UpdateID,
                         update.RevisionNumber,
                         update.Digest,
