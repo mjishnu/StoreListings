@@ -7,6 +7,22 @@ namespace StoreListings.Library.Internal;
 
 public static class JsonExtensions
 {
+    public static bool TryGetPayloadArray(this JsonElement root, string arrayName, out JsonElement array)
+    {
+        if (
+            root.ValueKind == JsonValueKind.Object
+            && root.TryGetProperty("Payload", out var payload)
+            && payload.ValueKind == JsonValueKind.Object
+            && payload.TryGetProperty(arrayName, out array)
+            && array.ValueKind == JsonValueKind.Array
+        )
+        {
+            return true;
+        }
+        array = default;
+        return false;
+    }
+
     public static string GetStringSafe(this JsonElement element, string propName)
     {
         if (

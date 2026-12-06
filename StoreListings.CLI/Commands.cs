@@ -595,7 +595,7 @@ public class Commands
             architecture,
             market,
             language,
-            cancellationToken
+            cancellationToken: cancellationToken
         );
         HideProgressBar();
         if (result.IsSuccess)
@@ -657,7 +657,7 @@ public class Commands
             deviceFamily,
             market,
             language,
-            cancellationToken
+            cancellationToken: cancellationToken
         );
         HideProgressBar();
         if (result.IsSuccess)

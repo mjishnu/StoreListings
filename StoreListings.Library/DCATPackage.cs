@@ -51,16 +51,17 @@ namespace StoreListings.Library
             Market market,
             Lang lang,
             bool includeNeutral,
+            HttpClient? client = null,
             CancellationToken cancellationToken = default
         )
         {
             try
             {
+                client ??= Helpers.GetStoreHttpClient();
                 var langList = $"{lang}-{market},{lang}{(includeNeutral ? ",neutral" : "")}";
                 var url =
                     $"https://displaycatalog.mp.microsoft.com/v7.0/products/{packageId}?market={market}&languages={langList}";
 
-                HttpClient client = Helpers.GetStoreHttpClient();
                 using var response = await client.GetAsync(url, cancellationToken);
 
                 if (!response.IsSuccessStatusCode)
@@ -75,6 +76,12 @@ namespace StoreListings.Library
                     cancellationToken: cancellationToken
                 );
                 var root = doc.RootElement.GetProperty("Product");
+                string productId = root.GetStringSafe("ProductId");
+                if (string.IsNullOrWhiteSpace(productId) || !string.Equals(productId, packageId, StringComparison.OrdinalIgnoreCase))
+                {
+                    return Result<IEnumerable<DCATPackage>>.Failure(
+                        new JsonException("The Store response does not contain the requested product."));
+                }
 
                 // --------------------------------------------------
                 // PHASE 1: PARSE COMMON DATA
@@ -82,7 +89,6 @@ namespace StoreListings.Library
                 var localizedProps = root.GetFirstArrayElementOrNull("LocalizedProperties");
                 var marketProps = root.GetFirstArrayElementOrNull("MarketProperties");
                 var rootProps = root.GetPropertySafe("Properties");
-                string productId = root.GetStringSafe("ProductId");
                 string title = localizedProps?.GetStringSafe("ProductTitle") ?? "Unknown Title";
                 var (shortDesc, desc) = Helpers.ProcessDescriptions(localizedProps);
                 string publisher =

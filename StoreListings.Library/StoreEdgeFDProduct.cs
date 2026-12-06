@@ -264,13 +264,13 @@ public class StoreEdgeFDProduct
         DeviceFamily deviceFamily,
         Market market,
         Lang language,
+        HttpClient? client = null,
         CancellationToken cancellationToken = default
     )
     {
-        HttpClient client = Helpers.GetStoreHttpClient();
-
         try
         {
+            client ??= Helpers.GetStoreHttpClient();
             string url =
                 $"https://storeedge.microsoft.com/v9.0/products?market={market}&locale={language}-{market}&deviceFamily=Windows.{deviceFamily}";
 
@@ -318,15 +318,26 @@ public class StoreEdgeFDProduct
                 cancellationToken: cancellationToken
             );
 
-            JsonElement payload = jsondoc.RootElement.GetPropertySafe("Payload");
+            if (!jsondoc.RootElement.TryGetPayloadArray("Products", out var products))
+            {
+                return Result<List<StoreEdgeFDProduct>>.Failure(
+                    new JsonException("The Store response must contain a Payload.Products array."));
+            }
+
+            var payload = jsondoc.RootElement.GetProperty("Payload");
 
             var productsList = new List<StoreEdgeFDProduct>();
 
             // Iterate through the array.
             // This naturally preserves the order returned by the API.
-            foreach (JsonElement productData in payload.GetArraySafe("Products").EnumerateArray())
+            foreach (JsonElement productData in products.EnumerateArray())
             {
                 string id = productData.GetStringSafe("ProductId");
+                if (string.IsNullOrWhiteSpace(id))
+                {
+                    return Result<List<StoreEdgeFDProduct>>.Failure(
+                        new JsonException("Each Store product must have a nonempty ProductId."));
+                }
                 string title = productData.GetStringSafe("Title");
                 string publisher = productData.GetStringSafe("PublisherName");
                 var (shortDesc, fullDesc) = Helpers.ProcessDescriptions(productData);

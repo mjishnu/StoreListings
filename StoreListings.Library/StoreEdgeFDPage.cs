@@ -66,13 +66,13 @@ public class StoreEdgeFDPage
         StoreEdgeFDArch architecture,
         Market market,
         Lang language,
+        HttpClient? client = null,
         CancellationToken cancellationToken = default
     )
     {
-        HttpClient client = Helpers.GetStoreHttpClient();
-
         try
         {
+            client ??= Helpers.GetStoreHttpClient();
             string url =
                 $"https://storeedge.microsoft.com/v9.0/pages/pdp?market={market}&locale={language}-{market}&deviceFamily=Windows.Desktop&architecture={architecture}&itemType=Apps&productId={productId}";
 
@@ -106,26 +106,15 @@ public class StoreEdgeFDPage
             {
                 foreach (JsonElement item in rootArray.EnumerateArray())
                 {
-                    if (item.TryGetProperty("Payload", out JsonElement payload))
-                    {
-                        string? pIdInPayload = payload.GetStringSafe("ProductId");
-                        if (
-                            !string.IsNullOrEmpty(pIdInPayload)
-                            && pIdInPayload.Equals(productId, StringComparison.OrdinalIgnoreCase)
-                        )
-                        {
-                            targetPayload = payload;
-                            break;
-                        }
-                    }
-                }
+                    if (item.ValueKind != JsonValueKind.Object || !item.TryGetProperty("Payload", out JsonElement payload))
+                        continue;
 
-                if (targetPayload == null && rootArray.GetArrayLength() > 0)
-                {
-                    JsonElement lastItem = rootArray.EnumerateArray().Last();
-                    if (lastItem.TryGetProperty("Payload", out JsonElement payload))
+                    string pIdInPayload = payload.GetStringSafe("ProductId");
+                    if (!string.IsNullOrWhiteSpace(pIdInPayload)
+                        && pIdInPayload.Equals(productId, StringComparison.OrdinalIgnoreCase))
                     {
                         targetPayload = payload;
+                        break;
                     }
                 }
             }
@@ -133,7 +122,7 @@ public class StoreEdgeFDPage
             if (targetPayload == null)
             {
                 return Result<StoreEdgeFDPage>.Failure(
-                    new Exception("No valid payload found in response.")
+                    new JsonException("The Store response does not contain a payload for the requested product.")
                 );
             }
 

@@ -25,10 +25,11 @@ public class StoreEdgeFDQuery
         MediaTypeRecommendation mediaType = MediaTypeRecommendation.Apps,
         int skipItems = 0,
         int pageSize = 20,
+        HttpClient? client = null,
         CancellationToken cancellationToken = default
     )
     {
-        HttpClient client = Helpers.GetStoreHttpClient();
+        client ??= Helpers.GetStoreHttpClient();
         string url =
             $"https://storeedgefd.dsx.mp.microsoft.com/v9.0/recommendations/collections/{category}?market={market}&locale={language}-{market}&deviceFamily=Windows.{deviceFamily}&mediaType={mediaType}&pageSize={pageSize}&skipItems={skipItems}";
 
@@ -42,14 +43,13 @@ public class StoreEdgeFDQuery
                 cancellationToken: cancellationToken
             );
 
-            var cardsElement = json.RootElement.GetPropertySafe("Payload").GetPropertySafe("Cards");
-
-            if (cardsElement.ValueKind == JsonValueKind.Array)
+            if (!json.RootElement.TryGetPayloadArray("Cards", out var cards))
             {
-                return Result<StoreEdgeFDQuery>.Success(new(Helpers.GetCards(cardsElement)));
+                return Result<StoreEdgeFDQuery>.Failure(
+                    new JsonException("The Store response must contain a Payload.Cards array."));
             }
 
-            return Result<StoreEdgeFDQuery>.Success(new StoreEdgeFDQuery(new List<Card>()));
+            return Result<StoreEdgeFDQuery>.Success(new(Helpers.GetCards(cards)));
         }
         catch (Exception ex)
         {
@@ -65,11 +65,11 @@ public class StoreEdgeFDQuery
         int skipItems = 0,
         MediaTypeSearch mediaType = MediaTypeSearch.All,
         PriceType priceType = PriceType.All,
+        HttpClient? client = null,
         CancellationToken cancellationToken = default
     )
     {
-        HttpClient client = Helpers.GetStoreHttpClient();
-
+        client ??= Helpers.GetStoreHttpClient();
         string filters = priceType == PriceType.All ? "" : $"PriceType%3d{priceType}";
         var randomString = Helpers.GenerateRandomString(21 - skipItems.ToString().Length);
         var base64string = Helpers.ToBase64Url($"o={skipItems}&s={randomString}");
@@ -85,16 +85,13 @@ public class StoreEdgeFDQuery
                 await response.Content.ReadAsStreamAsync(),
                 cancellationToken: cancellationToken
             );
-            JsonElement payload = json.RootElement.GetPropertySafe("Payload");
-            if (
-                payload.ValueKind != JsonValueKind.Undefined
-                && payload.TryGetProperty("SearchResults", out JsonElement searchResults)
-                && searchResults.GetArrayLength() > 0
-            )
+            if (!json.RootElement.TryGetPayloadArray("SearchResults", out var searchResults))
             {
-                return Result<StoreEdgeFDQuery>.Success(new(Helpers.GetCards(searchResults)));
+                return Result<StoreEdgeFDQuery>.Failure(
+                    new JsonException("The Store response must contain a Payload.SearchResults array."));
             }
-            return Result<StoreEdgeFDQuery>.Success(new StoreEdgeFDQuery(new List<Card>()));
+
+            return Result<StoreEdgeFDQuery>.Success(new(Helpers.GetCards(searchResults)));
         }
         catch (Exception ex)
         {
