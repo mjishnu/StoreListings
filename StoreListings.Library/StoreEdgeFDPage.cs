@@ -80,15 +80,7 @@ public class StoreEdgeFDPage
 
             if (!response.IsSuccessStatusCode)
             {
-                string errorContent = string.Empty;
-                try
-                {
-                    errorContent = await response.Content.ReadAsStringAsync(cancellationToken);
-                }
-                catch { }
-                return Result<StoreEdgeFDPage>.Failure(
-                    new Exception($"API Error {response.StatusCode}: {errorContent}")
-                );
+                return Result<StoreEdgeFDPage>.Failure(await Helpers.ReadApiErrorAsync(response, cancellationToken));
             }
 
             using JsonDocument jsondoc = await JsonDocument.ParseAsync(

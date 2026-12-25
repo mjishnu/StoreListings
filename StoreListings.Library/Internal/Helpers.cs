@@ -199,7 +199,10 @@ internal static class Helpers
 
     private static HttpClient CreateStoreHttpClient()
     {
-        var client = new HttpClient(CreateHandler());
+        var handler = CreateHandler();
+        // The Store gzips its error replies even when the request doesn't ask for it.
+        handler.AutomaticDecompression = DecompressionMethods.All;
+        var client = new HttpClient(handler);
         client.DefaultRequestHeaders.Accept.Clear();
         client.DefaultRequestHeaders.Accept.Add(
             new MediaTypeWithQualityHeaderValue("*/*")
@@ -220,6 +223,19 @@ internal static class Helpers
         );
         client.DefaultRequestHeaders.Connection.Add("keep-alive");
         return client;
+    }
+
+    /// <summary>The Store's own error message (its first line), or the status code if it sent none.</summary>
+    public static async Task<Exception> ReadApiErrorAsync(HttpResponseMessage response, CancellationToken cancellationToken)
+    {
+        string message = string.Empty;
+        try
+        {
+            using JsonDocument body = JsonDocument.Parse(await response.Content.ReadAsStringAsync(cancellationToken));
+            message = body.RootElement.GetStringSafe("message").Split('\r', '\n')[0];
+        }
+        catch (Exception ex) when (ex is JsonException or HttpRequestException or IOException or InvalidDataException) { }
+        return new Exception(message.Length > 0 ? message : $"API Error {response.StatusCode}");
     }
 
     public static string ToBase64Url(string input)

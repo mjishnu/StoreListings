@@ -117,21 +117,7 @@ public class StoreEdgeFDQuery
 
             if (!response.IsSuccessStatusCode)
             {
-                try
-                {
-                    using var errorDoc = await JsonDocument.ParseAsync(
-                        await response.Content.ReadAsStreamAsync(),
-                        cancellationToken: cancellationToken
-                    );
-                    string msg = errorDoc.RootElement.GetStringSafe("message");
-                    return Result<StoreEdgeFDQuery>.Failure(
-                        new Exception(!string.IsNullOrEmpty(msg) ? msg : response.ReasonPhrase)
-                    );
-                }
-                catch
-                {
-                    response.EnsureSuccessStatusCode();
-                }
+                return Result<StoreEdgeFDQuery>.Failure(await Helpers.ReadApiErrorAsync(response, cancellationToken));
             }
 
             using var json = await JsonDocument.ParseAsync(

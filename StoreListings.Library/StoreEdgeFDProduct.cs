@@ -129,18 +129,7 @@ public class StoreEdgeFDProduct
 
             if (!response.IsSuccessStatusCode)
             {
-                try
-                {
-                    var errorContent = await response.Content.ReadAsStringAsync(cancellationToken);
-
-                    return Result<StoreEdgeFDProduct>.Failure(
-                        new Exception($"API Error {response.StatusCode}: {errorContent}")
-                    );
-                }
-                catch
-                {
-                    response.EnsureSuccessStatusCode();
-                }
+                return Result<StoreEdgeFDProduct>.Failure(await Helpers.ReadApiErrorAsync(response, cancellationToken));
             }
 
             using JsonDocument jsondoc = await JsonDocument.ParseAsync(
@@ -300,17 +289,7 @@ public class StoreEdgeFDProduct
 
             if (!response.IsSuccessStatusCode)
             {
-                try
-                {
-                    var errorContent = await response.Content.ReadAsStringAsync(cancellationToken);
-                    return Result<List<StoreEdgeFDProduct>>.Failure(
-                        new Exception($"API Error {response.StatusCode}: {errorContent}")
-                    );
-                }
-                catch
-                {
-                    response.EnsureSuccessStatusCode();
-                }
+                return Result<List<StoreEdgeFDProduct>>.Failure(await Helpers.ReadApiErrorAsync(response, cancellationToken));
             }
 
             using JsonDocument jsondoc = await JsonDocument.ParseAsync(
