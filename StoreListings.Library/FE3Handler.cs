@@ -89,6 +89,14 @@ public static partial class FE3Handler
             {
                 get; set;
             }
+
+            /// <summary>
+            /// Full names of the app packages inside this bundle; empty when it is not a bundle.
+            /// </summary>
+            public IReadOnlyList<string> BundledPackages
+            {
+                get; set;
+            } = [];
         }
 
         public class Bundle
@@ -439,6 +447,7 @@ public static partial class FE3Handler
 
                     List<SyncUpdatesResponse.Update.Platform> platforms;
                     Version? bundledPackageVersion = null;
+                    IReadOnlyList<string> bundledPackages;
 
                     using (
                         JsonDocument jsonApplicabilityDoc = JsonDocument.Parse(
@@ -451,6 +460,7 @@ public static partial class FE3Handler
                         )
                     )
                     {
+                        bundledPackages = Helpers.GetBundledPackages(jsonApplicabilityDoc.RootElement);
                         bundledPackageVersion = Helpers.GetBundledPackageVersion(
                             jsonApplicabilityDoc.RootElement
                         );
@@ -524,6 +534,7 @@ public static partial class FE3Handler
                                 ),
                                 TargetPlatforms = platforms,
                                 IsFramework = isFramework,
+                                BundledPackages = bundledPackages,
                             }
                         );
                     }
